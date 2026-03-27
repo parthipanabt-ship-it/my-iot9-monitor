@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Vibration Sentry</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <style>
+        body { font-family: sans-serif; background: #000; color: white; text-align: center; margin: 0; }
+        /* The Overlay to fix the "No Voice" mistake */
+        #overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 10000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .start-btn { 
+            padding: 20px 40px; font-size: 1.5rem; background: #00ffcc; 
+            border: none; border-radius: 50px; cursor: pointer; font-weight: bold;
+        }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 40px; }
+        .card { background: #111; padding: 20px; border: 1px solid #333; border-radius: 10px; }
+        .val { font-size: 2.5rem; color: #00ffcc; display: block; }
+        #alert-ui { 
+            display: none; position: fixed; top: 0; width: 100%; 
+            background: red; padding: 20px; font-weight: bold; font-size: 2rem; 
+        }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <h2>AI IoT MONITORING SYSTEM</h2>
+        <p>Click the button to synchronize the Voice Assistant</p>
+        <button class="btn start-btn" onclick="startAI()">START AI ASSISTANT</button>
+    </div>
+
+    <div id="alert-ui">⚠️ VIBRATION DETECTED ⚠️</div>
+
+    <h1>Live Telemetry</h1>
+    <div class="grid">
+        <div class="card">Temp<span class="val" id="T">--</span></div>
+        <div class="card">Humidity<span class="val" id="H">--</span></div>
+        <div class="card">Voltage<span class="val" id="V">--</span></div>
+        <div class="card">Current<span class="val" id="A">--</span></div>
+        <div class="card">Count<span class="val" id="Cnt">--</span></div>
+        <div class="card">Pressure<span class="val" id="P">--</span></div>
+    </div>
+
+    <script>
+        const client = new Paho.MQTT.Client("broker.hivemq.com", 8884, "client_" + Math.random());
+        let aiActive = false;
+
+        function startAI() {
+            // Unlock Audio
+            const welcome = new SpeechSynthesisUtterance("AI Assistant Online. Monitoring for vibrations.");
+            window.speechSynthesis.speak(welcome);
+            
+            // Hide Overlay
+            document.getElementById('overlay').style.display = 'none';
+            aiActive = true;
+            
+            // Connect MQTT after click
+            connectMQTT();
+        }
+
+        function triggerVoiceAlert() {
+            if (!aiActive) return;
+
+            // Show Visual Alert
+            document.getElementById('alert-ui').style.display = 'block';
+
+            // High Priority Voice Alert
+            const warning = new SpeechSynthesisUtterance("Warning. Vibration detected in the hardware unit. Please check immediately.");
+            warning.rate = 0.9;
+            warning.pitch = 1.2;
+            window.speechSynthesis.speak(warning);
+
+            setTimeout(() => { document.getElementById('alert-ui').style.display = 'none'; }, 5000);
+        }
+
+        function connectMQTT() {
+            client.connect({
+                useSSL: true,
+                onSuccess: () => {
+                    console.log("Connected");
+                    client.subscribe("my_iot_project_77/#");
+                }
+            });
+        }
+
+        client.onMessageArrived = (msg) => {
+            if (msg.destinationName.includes("vibration")) {
+                triggerVoiceAlert();
+            } else {
+                const parts = msg.payloadString.split(',');
+                parts.forEach(p => {
+                    const [k, v] = p.split(':');
+                    const el = document.getElementById(k);
+                    if (el) el.innerText = v;
+                });
+            }
+        };
+    </script>
+</body>
+</html>
